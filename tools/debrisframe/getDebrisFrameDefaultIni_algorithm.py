@@ -29,7 +29,7 @@ class getDebrisFrameDefaultIniAlgorithm(QgsProcessingAlgorithm):
     # cfgFileName: name of the cfg file within that module's directory
     MODULES = [
         ("c1TIF", "debrisframe.c1TIF", "c1TIFCfg.ini"),
-        ("in2TopoHyd", "debrisframe.in2TopoHyd", "in2TopoHydCfg.ini"),
+        ("in2DFHyd", "debrisframe.in2DFHyd", "in2DFHydCfg.ini"),
     ]
 
     MODULE = "MODULE"

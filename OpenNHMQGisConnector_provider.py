@@ -270,7 +270,7 @@ from .tools.admin.update_algorithm import updateAlgorithm
 from .tools.admin.installDebrisFrame_algorithm import installDebrisFrameAlgorithm
 from .tools.debrisframe.runC2TopRunDF_algorithm import runC2TopRunDFAlgorithm
 from .tools.debrisframe.runC1TIF_algorithm import runC1TIFAlgorithm
-from .tools.debrisframe.runIn2TopoHyd_algorithm import runIn2TopoHydAlgorithm
+from .tools.debrisframe.runIn2DFHyd_algorithm import runIn2DFHydAlgorithm
 from .tools.debrisframe.getDebrisFrameDefaultIni_algorithm import getDebrisFrameDefaultIniAlgorithm
 
 
@@ -322,8 +322,8 @@ class OpenNHMQGisConnectorProvider(QgsProcessingProvider):
             self.addAlgorithm(runC2TopRunDFAlgorithm())
         if isModuleAvailable("debrisframe.runC1TIF"):
             self.addAlgorithm(runC1TIFAlgorithm())
-        if isModuleAvailable("debrisframe.runIn2TopoHyd"):
-            self.addAlgorithm(runIn2TopoHydAlgorithm())
+        if isModuleAvailable("debrisframe.runIn2DFHyd"):
+            self.addAlgorithm(runIn2DFHydAlgorithm())
         if isModuleAvailable("debrisframe"):
             self.addAlgorithm(getDebrisFrameDefaultIniAlgorithm())
 

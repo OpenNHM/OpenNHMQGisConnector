@@ -7,7 +7,7 @@ name=OpenNHMQGisConnector
 qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 description=Connects to OpenNHM tools
-version=2.0.1
+version=2.0.2
 author=OpenNHM Team
 email=felix@avaframe.org
 
@@ -25,7 +25,9 @@ repository=https://github.com/OpenNHM/OpenNHMQGisConnector
 
 hasProcessingProvider=yes
 # Uncomment the following line and add your changelog:
-changelog= 2.0.1 Fix issues flagged by the QGIS plugin security scan (Bandit)
+changelog= 2.0.2 Follow DebrisFrame rename of in2TopoHyd to in2DFHyd (algorithm id is now in2dfhyd,
+      requires a DebrisFrame release containing in2DFHyd)
+    2.0.1 Fix issues flagged by the QGIS plugin security scan (Bandit)
     2.0 Added DebrisFrame tools
     - com6 Rock Avalanche: replace resistance layer input with spatial Voellmy (mu/xi) polygon layer
       (requires AvaFrame 2.2 or newer)
