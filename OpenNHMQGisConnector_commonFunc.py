@@ -428,8 +428,8 @@ def getC2TopRunDFResults(targetDir):
     return allRasterLayers
 
 
-def getIn2TopoHydResults(targetDir, demLayer):
-    """Get results of in2TopoHyd
+def getIn2DFHydResults(targetDir, demLayer, crossSectionName):
+    """Get results of in2DFHyd
 
     Parameters
     -----------
@@ -437,26 +437,30 @@ def getIn2TopoHydResults(targetDir, demLayer):
         to debris flow directory
     demLayer: QgsRasterLayer
         DEM layer, used for the CRS of the cross section cells
+    crossSectionName: str
+        stem of the cross-section line shapefile of this run; in2DFHyd names its outputs after it
 
     Returns
     -------
     results: dict
         crossSectionCells: QgsVectorLayer or None, None if the optional cross section export is disabled
-        initCondHyd: str, path to the initial conditions csv
+        initCondHyd: str, path to the initial conditions csv (<crossSectionName>.csv)
         plots: list of str, paths to the generated png-plots
     """
     from qgis.core import QgsVectorLayer
 
     avaDir = pathlib.Path(str(targetDir))
-    in2TopoHydDir = avaDir / "Outputs" / "in2TopoHyd"
+    in2DFHydDir = avaDir / "Outputs" / "in2DFHyd"
 
-    initCondHyd = in2TopoHydDir / "initCondHyd.csv"
+    # The name comes from the caller, not from Inputs/XSECT: reusing a destination folder merges
+    # cross-section lines of earlier runs into it
+    initCondHyd = in2DFHydDir / f"{crossSectionName}.csv"
     if not initCondHyd.is_file():
-        raise QgsProcessingException(f"Expected in2TopoHyd output not found: {initCondHyd}")
+        raise QgsProcessingException(f"Expected in2DFHyd output not found: {initCondHyd}")
 
     # The cross section cells export is optional (it can be disabled in the expert configuration)
     crossSectionCells = None
-    cellsCsv = in2TopoHydDir / "crossSectionCells.csv"
+    cellsCsv = in2DFHydDir / f"{crossSectionName}_crossSectionCells.csv"
     if cellsCsv.is_file():
         uri = f"{cellsCsv.as_uri()}?delimiter=,&xField=x&yField=y"
         crossSectionCells = QgsVectorLayer(uri, "Cross section cells", "delimitedtext")
@@ -464,7 +468,7 @@ def getIn2TopoHydResults(targetDir, demLayer):
             raise QgsProcessingException(f"Could not load cross section cells from {cellsCsv}")
         crossSectionCells.setCrs(demLayer.crs())
 
-    plots = [str(plot) for plot in sorted(in2TopoHydDir.rglob("*.png"))]
+    plots = [str(plot) for plot in sorted(in2DFHydDir.rglob("*.png"))]
 
     return {
         "crossSectionCells": crossSectionCells,

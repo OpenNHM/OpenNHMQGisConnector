@@ -26,7 +26,7 @@ from qgis.core import (
 )
 
 
-class runIn2TopoHydAlgorithm(QgsProcessingAlgorithm):
+class runIn2DFHydAlgorithm(QgsProcessingAlgorithm):
     """
     This is the DebrisFrame Connection, i.e. the part running with QGis. For this
     connector to work, more installation is needed. See instructions at docs.avaframe.org
@@ -54,7 +54,7 @@ class runIn2TopoHydAlgorithm(QgsProcessingAlgorithm):
 
         self.addParameter(QgsProcessingParameterFeatureSource(
             self.XSECT,
-            self.tr('Release line, exactly two points - start and ending point (only one file is allowed)'),
+            self.tr('Cross-section line, exactly two points - start and ending point (only one file is allowed)'),
             types=[QgsProcessing.TypeVectorLine]
             ))
 
@@ -125,13 +125,13 @@ class runIn2TopoHydAlgorithm(QgsProcessingAlgorithm):
 
         sourceCFGFILE = self.parameterAsFile(parameters, self.CFGFILE, context)
 
-        # release line must consist of exactly one feature with two points
+        # cross-section line must consist of exactly one feature with two points
         if sourceXSECT.featureCount() != 1:
-            raise QgsProcessingException(self.tr("Release line must consist of exactly one feature."))
+            raise QgsProcessingException(self.tr("Cross-section line must consist of exactly one feature."))
         featureLine = next(sourceXSECT.getFeatures())
         geometry = featureLine.geometry()
         if geometry.isEmpty() or geometry.constGet().nCoordinates() != 2:
-            raise QgsProcessingException(self.tr("Release line must consist of exactly two points."))
+            raise QgsProcessingException(self.tr("Cross-section line must consist of exactly two points."))
 
         # create folder structure (targetDir is the tmp one)
         finalTargetDir, targetDir = cF.createFolderStructure(sourceFOLDEST)
@@ -143,16 +143,16 @@ class runIn2TopoHydAlgorithm(QgsProcessingAlgorithm):
 
         # copy expert config file if provided
         if sourceCFGFILE:
-            cF.copyCfgFile(sourceCFGFILE, targetDir, "in2TopoHydCfg.ini")
+            cF.copyCfgFile(sourceCFGFILE, targetDir, "in2DFHydCfg.ini")
 
-        # create the input folders in2TopoHyd expects
+        # create the input folders in2DFHyd expects
         xsectDir = targetDir / "Inputs" / "XSECT"
         leveeDir = targetDir / "Inputs" / "LEVEE"
         hydrDir = targetDir / "Inputs" / "HYDR"
         for directory in (xsectDir, leveeDir, hydrDir):
             directory.mkdir(parents=True, exist_ok=True)
 
-        # copy release line, levee points and hydrograph
+        # copy cross-section line, levee points and hydrograph
         cF.copyShp(sourceXSECT.source(), xsectDir)
         cF.copyShp(sourceLEVEE.source(), leveeDir)
         shutil.copy(sourceHYDR, hydrDir / pathlib.Path(sourceHYDR).name)
@@ -162,7 +162,7 @@ class runIn2TopoHydAlgorithm(QgsProcessingAlgorithm):
         feedback.pushInfo("See console for progress")
 
         # Generate command and run via runAndCheck
-        command = ["python", "-m", "debrisframe.runIn2TopoHyd", str(targetDir)]
+        command = ["python", "-m", "debrisframe.runIn2DFHyd", str(targetDir)]
         cF.runAndCheck(command, self, feedback)
 
         feedback.pushInfo("Done, start loading the results")
@@ -171,10 +171,11 @@ class runIn2TopoHydAlgorithm(QgsProcessingAlgorithm):
         cF.moveInputAndOutputFoldersToFinal(targetDir, finalTargetDir)
 
         try:
-            results = cF.getIn2TopoHydResults(finalTargetDir, sourceDEM)
+            crossSectionName = pathlib.Path(sourceXSECT.source()).stem
+            results = cF.getIn2DFHydResults(finalTargetDir, sourceDEM, crossSectionName)
         except Exception as err:
             raise QgsProcessingException(
-                f"{self.tr('Something went wrong with in2TopoHyd, please check log files')}\n{err}"
+                f"{self.tr('Something went wrong with in2DFHyd, please check log files')}\n{err}"
             )
 
         cellsLayer = results["crossSectionCells"]
@@ -203,14 +204,14 @@ class runIn2TopoHydAlgorithm(QgsProcessingAlgorithm):
         lowercase alphanumeric characters only and no spaces or other
         formatting characters.
         """
-        return 'in2topohyd'
+        return 'in2dfhyd'
 
     def displayName(self):
         """
         Returns the translated algorithm name, which should be used for any
         user-visible display of the algorithm name.
         """
-        return self.tr('Hydrograph Starting Condition (in2TopoHyd)')
+        return self.tr('Hydrograph Starting Condition (in2DFHyd)')
 
     def group(self):
         """
@@ -233,10 +234,11 @@ class runIn2TopoHydAlgorithm(QgsProcessingAlgorithm):
         return QCoreApplication.translate('Processing', string)
 
     def shortHelpString(self) -> str:
-        hstring = 'Computes the initial conditions at a release line (for debris flows) via module in2TopoHyd. \n\
-                Requires a DEM, a release line (two points), levee points and a hydrograph csv. \n\
-                The resulting initCondHyd.csv can be used as time dependent release input for c1TIF. \n\
-                Advanced: provide an in2TopoHydCfg.ini expert configuration file. \n\
+        hstring = 'Computes the initial conditions at a cross-section line (for debris flows) via module in2DFHyd. \n\
+                Requires a DEM, a cross-section line (two points), levee points and a hydrograph csv. \n\
+                The resulting <crossSectionName>.csv (named after the cross-section line shapefile) \n\
+                can be used as time dependent release input for c1TIF. \n\
+                Advanced: provide an in2DFHydCfg.ini expert configuration file. \n\
                 For more information go to (or use the help button below): \n\
                 DebrisFrame Documentation: https://docs.debrisframe.org\n\
                 Homepage: https://opennhm.org/\n'
@@ -247,4 +249,4 @@ class runIn2TopoHydAlgorithm(QgsProcessingAlgorithm):
         return ""
 
     def createInstance(self):
-        return runIn2TopoHydAlgorithm()
+        return runIn2DFHydAlgorithm()

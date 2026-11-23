@@ -160,9 +160,9 @@ def splitpoints_layer():
 
 
 @pytest.fixture()
-def in2tDemLayer():
-    """Load the bundled in2TopoHyd parabolic channel DEM."""
-    path = str(PLUGIN_DIR / "test" / "data" / "in2TopoHyd" / "Inputs" / "topo.asc")
+def in2DemLayer():
+    """Load the bundled in2DFHyd parabolic channel DEM."""
+    path = str(PLUGIN_DIR / "test" / "data" / "in2DFHyd" / "Inputs" / "topo.asc")
     layer = QgsRasterLayer(path, "demIn2")
     assert layer.isValid(), f"DEM not valid: {path}"
     QgsProject.instance().addMapLayer(layer)
@@ -171,21 +171,21 @@ def in2tDemLayer():
 
 
 @pytest.fixture()
-def in2tLineLayer():
-    """Load the bundled in2TopoHyd release line (two points)."""
-    path = str(PLUGIN_DIR / "test" / "data" / "in2TopoHyd" / "Inputs" / "XSECT" / "crossSection.shp")
-    layer = QgsVectorLayer(path, "releaseLine", "ogr")
-    assert layer.isValid(), f"Release line not valid: {path}"
+def in2LineLayer():
+    """Load the bundled in2DFHyd cross-section line (two points)."""
+    path = str(PLUGIN_DIR / "test" / "data" / "in2DFHyd" / "Inputs" / "XSECT" / "crossSection.shp")
+    layer = QgsVectorLayer(path, "crossSectionLine", "ogr")
+    assert layer.isValid(), f"Cross-section line not valid: {path}"
     QgsProject.instance().addMapLayer(layer)
     yield layer
     QgsProject.instance().removeMapLayer(layer.id())
 
 
 @pytest.fixture()
-def in2tLeveeLayer():
-    """Load the bundled in2TopoHyd levee points."""
+def in2LeveeLayer():
+    """Load the bundled in2DFHyd levee points."""
     path = str(
-        PLUGIN_DIR / "test" / "data" / "in2TopoHyd" / "Inputs" / "LEVEE" / "crossSectionLevee.shp"
+        PLUGIN_DIR / "test" / "data" / "in2DFHyd" / "Inputs" / "LEVEE" / "crossSectionLevee.shp"
     )
     layer = QgsVectorLayer(path, "levee", "ogr")
     assert layer.isValid(), f"Levee points not valid: {path}"
@@ -312,7 +312,7 @@ class TestInstallDebrisFrameRegistration:
         for module, algorithmId in [
             ("debrisframe.runC1TIF", "OpenNHM:c1tif"),
             ("debrisframe.runC2TopRunDF", "OpenNHM:c2TopRunDF"),
-            ("debrisframe.runIn2TopoHyd", "OpenNHM:in2topohyd"),
+            ("debrisframe.runIn2DFHyd", "OpenNHM:in2dfhyd"),
         ]:
             registered = registry.algorithmById(algorithmId) is not None
             assert registered is isModuleAvailable(module)
@@ -1112,39 +1112,39 @@ class TestAna4ProbDirOnly:
 
 
 # ---------------------------------------------------------------------------
-# 16. in2TopoHyd (Initial conditions)
+# 16. in2DFHyd (Initial conditions)
 # ---------------------------------------------------------------------------
 
 
-def _in2tophydAvailable():
+def _in2DFHydAvailable():
     import importlib.util
 
     try:
-        return importlib.util.find_spec("debrisframe.runIn2TopoHyd") is not None
+        return importlib.util.find_spec("debrisframe.runIn2DFHyd") is not None
     except ModuleNotFoundError:
         return False
 
 
-@pytest.mark.skipif(not _in2tophydAvailable(), reason="debrisframe.runIn2TopoHyd not available")
-class TestIn2TopoHyd:
-    """Initial conditions: verifies initCondHyd.csv and the cross section cells layer."""
+@pytest.mark.skipif(not _in2DFHydAvailable(), reason="debrisframe.runIn2DFHyd not available")
+class TestIn2DFHyd:
+    """Initial conditions: verifies <crossSectionName>.csv and the cross section cells layer."""
 
     def test_producesInitialConditions(
-        self, qgis_app, context, feedback, in2tDemLayer, in2tLineLayer, in2tLeveeLayer
+        self, qgis_app, context, feedback, in2DemLayer, in2LineLayer, in2LeveeLayer
     ):
         import processing
 
         hydrograph = str(
-            PLUGIN_DIR / "test" / "data" / "in2TopoHyd" / "Inputs" / "HYDR" / "hydrograph.csv"
+            PLUGIN_DIR / "test" / "data" / "in2DFHyd" / "Inputs" / "HYDR" / "hydrograph.csv"
         )
         tmpdir = tempfile.mkdtemp()
         try:
             processing.run(
-                "OpenNHM:in2topohyd",
+                "OpenNHM:in2dfhyd",
                 {
-                    "DEM": in2tDemLayer,
-                    "XSECT": in2tLineLayer,
-                    "LEVEE": in2tLeveeLayer,
+                    "DEM": in2DemLayer,
+                    "XSECT": in2LineLayer,
+                    "LEVEE": in2LeveeLayer,
                     "HYDR": hydrograph,
                     "FOLDEST": tmpdir,
                 },
@@ -1152,9 +1152,11 @@ class TestIn2TopoHyd:
                 context=context,
             )
 
-            outDir = pathlib.Path(tmpdir) / "Outputs" / "in2TopoHyd"
-            assert (outDir / "initCondHyd.csv").is_file(), "initCondHyd.csv not produced"
-            assert (outDir / "crossSectionCells.csv").is_file(), "crossSectionCells.csv not produced"
+            outDir = pathlib.Path(tmpdir) / "Outputs" / "in2DFHyd"
+            assert (outDir / "crossSection.csv").is_file(), "crossSection.csv not produced"
+            assert (outDir / "crossSection_crossSectionCells.csv").is_file(), (
+                "crossSection_crossSectionCells.csv not produced"
+            )
 
             loadDetails = context.layersToLoadOnCompletion()
             assert len(loadDetails) >= 1, "No layers registered for UI loading"
@@ -1162,9 +1164,54 @@ class TestIn2TopoHyd:
             stored = context.temporaryLayerStore().mapLayers()
             assert len(stored) >= 1, "No layers in temp store"
             for layer in stored.values():
-                assert layer.isValid(), f"in2TopoHyd layer {layer.name()} is not valid"
+                assert layer.isValid(), f"in2DFHyd layer {layer.name()} is not valid"
 
         finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
+    def test_reusedFolderWithRenamedCrossSectionLine(
+        self, qgis_app, context, feedback, in2DemLayer, in2LineLayer, in2LeveeLayer
+    ):
+        """A second run into the same folder with a differently named cross-section line must succeed,
+        even though Inputs/XSECT then holds both shapefiles."""
+        import processing
+
+        hydrograph = str(
+            PLUGIN_DIR / "test" / "data" / "in2DFHyd" / "Inputs" / "HYDR" / "hydrograph.csv"
+        )
+        tmpdir = tempfile.mkdtemp()
+        lineDir = tempfile.mkdtemp()
+        renamedLayer = None
+        try:
+            sourceLine = pathlib.Path(in2LineLayer.source())
+            for part in sourceLine.parent.glob(sourceLine.stem + ".*"):
+                shutil.copy(part, pathlib.Path(lineDir) / ("otherLine" + part.suffix))
+            renamedLayer = QgsVectorLayer(str(pathlib.Path(lineDir) / "otherLine.shp"), "otherLine", "ogr")
+            assert renamedLayer.isValid(), "Renamed cross-section line not valid"
+            QgsProject.instance().addMapLayer(renamedLayer)
+
+            for lineLayer in (in2LineLayer, renamedLayer):
+                processing.run(
+                    "OpenNHM:in2dfhyd",
+                    {
+                        "DEM": in2DemLayer,
+                        "XSECT": lineLayer,
+                        "LEVEE": in2LeveeLayer,
+                        "HYDR": hydrograph,
+                        "FOLDEST": tmpdir,
+                    },
+                    feedback=feedback,
+                    context=context,
+                )
+
+            xsectDir = pathlib.Path(tmpdir) / "Inputs" / "XSECT"
+            assert len(list(xsectDir.glob("*.shp"))) == 2, "Expected both cross-section lines in Inputs/XSECT"
+            outDir = pathlib.Path(tmpdir) / "Outputs" / "in2DFHyd"
+            assert (outDir / "otherLine.csv").is_file(), "otherLine.csv not produced"
+        finally:
+            if renamedLayer is not None:
+                QgsProject.instance().removeMapLayer(renamedLayer.id())
+            shutil.rmtree(lineDir, ignore_errors=True)
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
@@ -1193,11 +1240,11 @@ def _c1tifAvailable():
 
 @pytest.mark.skipif(not _debrisframeAvailable(), reason="debrisframe not available")
 class TestGetDebrisFrameDefaultIni:
-    """DebrisFrame default ini extraction for c1TIF and in2TopoHyd."""
+    """DebrisFrame default ini extraction for c1TIF and in2DFHyd."""
 
     @pytest.mark.parametrize("moduleIndex,moduleName", [
         (0, "c1TIF"),
-        (1, "in2TopoHyd"),
+        (1, "in2DFHyd"),
     ])
     def test_extractsIniFile(self, qgis_app, context, feedback, moduleIndex, moduleName):
         import processing
@@ -1220,22 +1267,22 @@ class TestGetDebrisFrameDefaultIni:
 
 
 # ---------------------------------------------------------------------------
-# 19. in2TopoHyd expert config propagation
+# 19. in2DFHyd expert config propagation
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.skipif(not _in2tophydAvailable(), reason="debrisframe.runIn2TopoHyd not available")
-class TestIn2TopoHydConfigPropagation:
-    """The CFGFILE advanced parameter must change in2TopoHyd behavior."""
+@pytest.mark.skipif(not _in2DFHydAvailable(), reason="debrisframe.runIn2DFHyd not available")
+class TestIn2DFHydConfigPropagation:
+    """The CFGFILE advanced parameter must change in2DFHyd behavior."""
 
     def test_cfgfileDisablesCrossSectionCells(
-        self, qgis_app, context, feedback, in2tDemLayer, in2tLineLayer, in2tLeveeLayer
+        self, qgis_app, context, feedback, in2DemLayer, in2LineLayer, in2LeveeLayer
     ):
         import configparser
         import processing
 
         hydrograph = str(
-            PLUGIN_DIR / "test" / "data" / "in2TopoHyd" / "Inputs" / "HYDR" / "hydrograph.csv"
+            PLUGIN_DIR / "test" / "data" / "in2DFHyd" / "Inputs" / "HYDR" / "hydrograph.csv"
         )
         tmpdir = tempfile.mkdtemp()
         tmpIni = None
@@ -1243,34 +1290,34 @@ class TestIn2TopoHydConfigPropagation:
             with tempfile.NamedTemporaryFile(suffix=".ini", delete=False) as f:
                 tmpIni = f.name
 
-            # 1) Extract the default in2TopoHyd ini via the plugin tool.
+            # 1) Extract the default in2DFHyd ini via the plugin tool.
             processing.run(
                 "OpenNHM:getdebrisframedefaultini",
-                {"MODULE": 1, "OUTPUT_FILE": tmpIni},  # 1 == in2TopoHyd
+                {"MODULE": 1, "OUTPUT_FILE": tmpIni},  # 1 == in2DFHyd
                 feedback=feedback,
                 context=context,
             )
             iniPath = pathlib.Path(tmpIni)
-            assert iniPath.is_file(), "Default in2TopoHyd ini was not written"
+            assert iniPath.is_file(), "Default in2DFHyd ini was not written"
 
             # 2) Disable the optional cross section cells export.
             cfg = configparser.ConfigParser()
             cfg.optionxform = str
             cfg.read(iniPath)
             assert cfg.has_option("EXPORTS", "exportCrossSectionCells"), (
-                "Extracted in2TopoHyd ini has no EXPORTS.exportCrossSectionCells"
+                "Extracted in2DFHyd ini has no EXPORTS.exportCrossSectionCells"
             )
             cfg.set("EXPORTS", "exportCrossSectionCells", "False")
             with open(iniPath, "w", encoding="utf-8") as fp:
                 cfg.write(fp)
 
-            # 3) Run in2TopoHyd with the modified ini as expert config.
+            # 3) Run in2DFHyd with the modified ini as expert config.
             processing.run(
-                "OpenNHM:in2topohyd",
+                "OpenNHM:in2dfhyd",
                 {
-                    "DEM": in2tDemLayer,
-                    "XSECT": in2tLineLayer,
-                    "LEVEE": in2tLeveeLayer,
+                    "DEM": in2DemLayer,
+                    "XSECT": in2LineLayer,
+                    "LEVEE": in2LeveeLayer,
                     "HYDR": hydrograph,
                     "CFGFILE": str(iniPath),
                     "FOLDEST": tmpdir,
@@ -1279,10 +1326,10 @@ class TestIn2TopoHydConfigPropagation:
                 context=context,
             )
 
-            outDir = pathlib.Path(tmpdir) / "Outputs" / "in2TopoHyd"
-            assert (outDir / "initCondHyd.csv").is_file(), "initCondHyd.csv not produced"
-            assert not (outDir / "crossSectionCells.csv").exists(), (
-                "crossSectionCells.csv produced despite expert config disabling it"
+            outDir = pathlib.Path(tmpdir) / "Outputs" / "in2DFHyd"
+            assert (outDir / "crossSection.csv").is_file(), "crossSection.csv not produced"
+            assert not (outDir / "crossSection_crossSectionCells.csv").exists(), (
+                "crossSection_crossSectionCells.csv produced despite expert config disabling it"
             )
         finally:
             if tmpIni is not None:
@@ -1301,7 +1348,7 @@ class TestC1TIFConfigParameter:
 
     A full run needs time-dependent release data not present in the test fixtures,
     so only the parameter registration is asserted here. The copy path is covered by
-    the copyCfgFile unit test and the in2TopoHyd config-propagation test.
+    the copyCfgFile unit test and the in2DFHyd config-propagation test.
     """
 
     def test_cfgfileIsAdvanced(self, qgis_app):
